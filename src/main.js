@@ -26,6 +26,8 @@ import { createHud } from './ui/hud.js';
 import { createLoader } from './ui/loader.js';
 import { createFilm } from './capture/film.js';
 import { clamp } from './core/math.js';
+import { createWeather } from './core/weather.js';
+import { applyOvercast, applyFlash } from './render/weather-look.js';
 
 const params = new URLSearchParams(location.search);
 const HUD = params.get('hud') !== '0';
@@ -99,10 +101,11 @@ async function boot() {
   const terrainMaterial = createTerrainMaterial({ textures, atmosphere });
   const terrain = createTerrainChunks({ scene, origin, material: terrainMaterial, trackY: track.Y });
   streamer.onChunk(terrain);
+  const weather = createWeather({ enabled: params.get('weather') !== '0' });
 
   const ctx = {
     THREE, renderer, scene, camera, post, world, consist, origin, streamer, atmosphere, lighting, textures, tod,
-    LAYER, g, horizonVisibility,
+    weather, LAYER, g, horizonVisibility,
     params,
   };
   const modules = {};
@@ -178,6 +181,8 @@ async function boot() {
     atmosphere.uniforms.valleyBase.value = state.valleyBase;
     atmosphere.uniforms.hazeScale.value = 1 - inside * 0.9;
     lighting.apply(tod.params);
+    weather.update(state.time, dt, tod.params.t, performance.now());
+    applyOvercast(weather, { atmosphere, lighting });
 
     // The eye. Out of doors it opens wide in the dark of a bore and stays open until the camera itself is
     // out in the sun, so the daylight ahead burns out to a warm white; then it closes over a second or two.
@@ -223,6 +228,7 @@ async function boot() {
     atmosphere.follow(cameraTrue, camera, canvas.height);
     atmosphere.update(dt, tod.params, state.envDirty);
     state.envDirty = false;
+    applyFlash(weather, { atmosphere, lighting, scene }, inside);
   }
 
   function render() {
@@ -294,7 +300,7 @@ async function boot() {
   let last = performance.now();
   let lastCut = cameraman.cuts;
   const recent = [];
-
+  let sleeping = false;
   function loop() {
     const now = performance.now();
     const interval = now - last;
@@ -304,6 +310,7 @@ async function boot() {
     step(state.manualDrive ? 0 : dt * state.timeScale);
     render();
     hud.update(now);
+    if (weather.state.sleeping !== sleeping) { sleeping = weather.state.sleeping; document.body.classList.toggle('sleep', sleeping); }
     const cpu = performance.now() - t0;
     if (renderer.backend.trackTimestamp) renderer.resolveTimestampsAsync('render').then((ms) => { if (ms) gpuMs = ms; });
     const sample = { interval, cpu, gpu: gpuMs, shot: cameraman.shotId, travelling: cameraman.travelling, at: now };
@@ -339,6 +346,9 @@ async function boot() {
     isPhoto: () => hud.photo,
     onPhoto: () => hud.togglePhoto(),
     onLeavePhoto: () => hud.setPhoto(false),
+    onRain: () => weather.toggleRain(),
+    onStorm: () => weather.toggleStorm(),
+    onSleep: () => weather.cycleSleep(performance.now()),
   });
   const hud = createHud({
     enabled: HUD,
@@ -349,6 +359,7 @@ async function boot() {
     read: () => ({
       t: tod.t, stars: tod.params.stars, sFront: state.sFront, speed: state.speed,
       valley: world.terrain.biomeAt(track.zOfS(state.sFront)).viaduct,
+      rain: weather.state.rain, storm: weather.state.storm,
     }),
     inCab: () => cameraman.targetId === 'cab',
     sound: {
@@ -432,6 +443,7 @@ async function boot() {
   }
 
   Object.assign(window.__ride, {
+    weather
     compose(options = {}) {
       composing = composing.then(() => composeNow(options), () => composeNow(options));
       return composing;
@@ -516,6 +528,7 @@ async function boot() {
   const startCamera = params.get('cam');
   if (startCamera && PRESETS[startCamera]) window.__ride.compose({ ...PRESETS[startCamera], keepRunning: true });
   if (params.get('director') === '1') window.__ride.setDirector(true);
+  if (params.has('sleep')) weather.setSleep(Number(params.get('sleep')), performance.now());
 }
 
 boot().catch((error) => { loader.remove(); readyReject(error); showFailure(error); });
