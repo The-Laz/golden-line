@@ -4,10 +4,11 @@
 import { valleyImpulse, tunnelImpulse } from './impulses.js';
 
 /** Names of the layer buses (also what the test harness meters). */
-export const LAYERS = ['clacks', 'rolling', 'loco', 'whistle', 'wind', 'birds', 'crickets', 'cabin'];
+export const LAYERS = ['clacks', 'rolling', 'loco', 'whistle', 'wind', 'birds', 'crickets', 'cabin', 'rain', 'thunder'];
+
+const TRIM = { clacks: 1.6, rolling: 1.0, loco: 0.9, whistle: 1.0, wind: 1.0, birds: 1.0, crickets: 1.0, cabin: 1.0, rain: 1.0, thunder: 1.0 };
 
 /** Fixed layer trims: the balance of the whole soundtrack lives here. */
-const TRIM = { clacks: 1.6, rolling: 1.0, loco: 0.9, whistle: 1.0, wind: 1.0, birds: 1.0, crickets: 1.0, cabin: 1.0 };
 
 // Chrome's compressor adds its own make-up gain of 0.6 x the reduction it would apply at full scale.
 // Cancel it, so thresholds behave like thresholds and the level stays predictable.
@@ -75,6 +76,13 @@ export function createGraph(audio, output, bank) {
   buffers.birds = {};
   for (const [species, list] of Object.entries(bank.birds)) buffers.birds[species] = list.map((x) => toBuffer(x, bank.natureRate));
   buffers.crickets = bank.crickets.map((pair) => toBuffer(pair, bank.natureRate));
+    buffers.rain = Object.fromEntries(Object.entries(bank.rain).map(([name, data]) => [name, toBuffer(data, bank.weatherRate)]));
+  buffers.drops = bank.drops.map((x) => toBuffer(x, bank.weatherRate));
+  buffers.glassTaps = bank.glassTaps.map((x) => toBuffer(x, bank.weatherRate));
+  buffers.thunder = {
+    near: bank.thunder.near.map((x) => toBuffer(x, bank.weatherRate)),
+    far: bank.thunder.far.map((x) => toBuffer(x, bank.weatherRate)),
+  };
 
   /** A forever-looping source. `offset` keeps two users of one buffer from sounding identical. */
   const loop = (buffer, to, offset = 0, rate = 1) => {
@@ -120,6 +128,9 @@ export function createGraph(audio, output, bank) {
     birds: gain(TRIM.birds, wildGain),
     crickets: gain(TRIM.crickets, wildGain),
     cabin: gain(TRIM.cabin, mix),
+        cabin: gain(TRIM.cabin, mix),
+    rain: gain(TRIM.rain, ambLP),         // YENİ: cam ve tünel bu zincirde kısılır
+    thunder: gain(TRIM.thunder, ambLP),   // YENİ
   };
 
   // ---- reflections
@@ -160,6 +171,8 @@ export function createGraph(audio, output, bank) {
   trainSum.connect(trainValley);
   const birdValley = gain(0.34, valleySend);
   buses.birds.connect(birdValley);
+    const thunderValley = gain(0.5, valleySend);
+  buses.thunder.connect(thunderValley);
 
   // Two cross-fed slap-backs: the clear "...hoo ...hoo" that comes back off the far side.
   const whistleEcho = gain(0.2);
