@@ -26,12 +26,14 @@ export function phaseAt(t, night = 0) {
  * Describes only what the sky and the haze are really showing; there is no weather simulation behind it.
  * The high cloud stays up all evening, and stars are only named once the sun is down and they can be seen.
  */
-export function weatherAt(stars, valley) {
+export function weatherAt(stars, valley, rain = 0, storm = 0) {
+  if (storm > 0.35) return 'Thunderstorm, heavy rain';
+  if (rain > 0.55) return 'Steady rain, low cloud';
+  if (rain > 0.12) return 'Light rain, overcast';
   if (stars >= 0.45) return 'High thin cloud, stars out';
   if (stars >= 0.12) return 'High thin cloud, first stars';
   return valley > 0.35 ? 'Clear, haze in the valley' : 'Clear, high thin cloud';
 }
-
 export function distanceText(metres) {
   if (metres <= PLATFORM_HALF + 4) return 'Passing now';   // from the engine reaching the platform until the board moves on
   if (metres < 995) return `${Math.round(metres / 10) * 10} m`;
@@ -175,7 +177,7 @@ export function createHud({ enabled, world, read, inCab, topSpeed, trainLength, 
     const night = nightSeconds(ride.t, now);
     text('time', clockAt(ride.t, night));
     text('phase', phaseAt(ride.t, night));
-    text('weather', weatherAt(ride.stars, ride.valley));
+    text('weather', weatherAt(ride.stars, ride.valley, ride.rain, ride.storm));
     const station = nextStation(ride.sFront);
     text('name', station.name);
     text('distance', distanceText(station.distance));
