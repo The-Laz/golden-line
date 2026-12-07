@@ -46,8 +46,8 @@ export async function create(ctx) {
   let unavailable = !AudioContextClass;
   let reported = false;
   let sleepTimer = 0;
-
-  const level = () => (muted || document.hidden ? 0 : 1);
+  let appliedSleep = 1;
+    const level = () => (muted || document.hidden ? 0 : 1) * (ctx.weather?.state.sleepGain ?? 1);
 
   function fail(error) {
     unavailable = true;
@@ -63,7 +63,7 @@ export async function create(ctx) {
     wiring = true;
     setTimeout(() => {
       try {
-        engine = createEngine(audio, { bank, world: ctx.world, consist: ctx.consist, deferImpulses: true });
+               engine = createEngine(audio, { bank, world: ctx.world, consist: ctx.consist, deferImpulses: true, weather: ctx.weather });
         engine.setLevel(level(), 0.4);
         engine.graph.impulseJobs.forEach((job, i) => setTimeout(job, 90 * (i + 1)));
       } catch (error) {
@@ -111,8 +111,11 @@ export async function create(ctx) {
 
   return {
     start,
-    update(frame) {
+       update(frame) {
       if (!engine || audio.state !== 'running') return;
+      // uyku zamanlayıcısı: son dakikalarda ana ses yavaşça kısılır
+      const sleep = ctx.weather?.state.sleepGain ?? 1;
+      if (Math.abs(sleep - appliedSleep) > 0.004) { appliedSleep = sleep; engine.setLevel(level(), 0.5); }
       try {
         engine.update(frame);
       } catch (error) {
