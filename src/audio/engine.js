@@ -12,7 +12,7 @@ import { createRolling } from './layers/rolling.js';
 import { createWhistle } from './layers/whistle.js';
 import { createAmbience } from './layers/ambience.js';
 import { createCabin } from './layers/cabin.js';
-
+import { createWeatherLayer } from './layers/weather.js';
 const MASTER_LEVEL = 0.92;
 const BIAS = -0.012;           // the two master compressors look 6 ms ahead each
 // How far the audio clock may run ahead of the ride's clock (stalls) or behind it (frames stepped
@@ -21,7 +21,7 @@ const CATCH_UP = 0.035;        // a stalled frame: step straight to the audio cl
 const LOST = 0.25;             // a long freeze: drop what was queued and start again
 const RACING = -0.06;          // tools stepping the ride without letting time pass
 
-export function createEngine(audio, { bank, world, consist, output = audio.destination, seed = 7, clock = () => audio.currentTime, record = null, deferImpulses = false }) {
+export function createEngine(audio, { bank, world, consist, output = audio.destination, seed = 7, clock = () => audio.currentTime, record = null, deferImpulses = false, weather = null }) {
   const graph = createGraph(audio, output, bank);
   if (!deferImpulses) for (const job of graph.impulseJobs) job();
   const random = seeded(seed);
@@ -34,6 +34,7 @@ export function createEngine(audio, { bank, world, consist, output = audio.desti
   const whistle = createWhistle(graph, shared);
   const ambience = createAmbience(graph, shared);
   const cabin = createCabin(graph, shared);
+  const weatherLayer = createWeatherLayer(graph, { ...shared, weather });
   const listener = createListener();
 
   const S = {
@@ -198,6 +199,7 @@ export function createEngine(audio, { bank, world, consist, output = audio.desti
     rolling.update(S);
     cabin.update(S);
     ambience.update(S);
+    weatherLayer.update(S);
     whistle.update(S);
     if (cut) whistle.cut(cutId, S);
     if (!welcomed && S.running) {
