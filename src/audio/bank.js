@@ -1,6 +1,7 @@
 // The whole sound bank: samples, loops and impulse responses, rendered in code.
 import { TRAIN_SR, trainBankSteps } from './bank-train.js';
 import { NATURE_SR, natureBankSteps } from './bank-nature.js';
+import { WEATHER_SR, weatherBankSteps } from './bank-weather.js';
 import { valleyImpulse, tunnelImpulse } from './impulses.js';
 
 /** The usual output rate. Impulse responses are rendered again only if the device runs at another. */
@@ -8,12 +9,13 @@ export const IMPULSE_RATE = 48000;
 
 function* bankSteps(bank) {
   yield* trainBankSteps(bank);
+  yield* weatherBankSteps(bank);
   yield* natureBankSteps(bank);
   yield;
   bank.impulses = { rate: IMPULSE_RATE, valley: valleyImpulse(IMPULSE_RATE), tunnel: tunnelImpulse(IMPULSE_RATE) };
 }
 
-const emptyBank = () => ({ trainRate: TRAIN_SR, natureRate: NATURE_SR });
+const emptyBank = () => ({ trainRate: TRAIN_SR, natureRate: NATURE_SR, weatherRate: WEATHER_SR });
 
 /** All in one go: for the worker. */
 export function renderBank() {
