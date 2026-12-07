@@ -443,7 +443,7 @@ async function boot() {
   }
 
   Object.assign(window.__ride, {
-    weather
+    weather,
     compose(options = {}) {
       composing = composing.then(() => composeNow(options), () => composeNow(options));
       return composing;
