@@ -95,6 +95,8 @@
     body.director #hud, body.director #gl-hud, body.director #gl-toast, body.director #gl-cabkey { display: none; }
     body.photo #hud, body.photo #gl-hud, body.photo #gl-cabkey { display: none; }
     body.gl-idle, body.gl-idle canvas { cursor: none; }
+        /* Sleep timer running: the interface dims. */
+    body.sleep #gl-hud.show, body.sleep #hud.show, body.sleep #gl-cabkey { opacity: 0.3; transition: opacity 2s ease; }
 
     /* Large screens: the whole HUD grows a little with them. */
     @media (min-width: 2400px) { #gl-hud section, #gl-hud nav, #hud, #gl-toast, #gl-cabkey { zoom: 1.25; } }
